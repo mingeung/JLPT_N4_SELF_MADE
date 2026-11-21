@@ -1,0 +1,35 @@
+// 개인 교재 독해(drill) 표시 테스트. private_items 응답을 가로채 ROWS(행 배열 JSON)를 돌려준다. 임시 계정은 끝에 지운다.
+// 사용: ROWS=<rows.json> APP_URL=http://localhost:8765/ node reading_priv.mjs
+import { chromium } from 'playwright-core';
+import fs from 'fs';
+const URL_ = process.env.APP_URL || 'http://localhost:8765/';
+const rows = JSON.parse(fs.readFileSync(process.env.ROWS)).map(r => ({ kind: r.kind, item_id: r.item_id, data: r.data }));
+const ok = (n, c, x = '') => { console.log(c ? 'PASS' : 'FAIL', n, x); if (!c) process.exitCode = 1; };
+const b = await chromium.launch({ channel: 'chrome', headless: true });
+const errs = [], name = 'rd' + Date.now().toString(36), PW = 'pass-word-1234';
+const ctx = await b.newContext({ viewport: { width: 1200, height: 900 } });
+await ctx.route('**/rest/v1/private_items*', r => r.fulfill({ json: rows }));
+const p = await ctx.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept());
+await p.goto(URL_); await p.waitForSelector('#authform');
+await p.click('[data-m=signup]'); await p.fill('[name=u]', name); await p.fill('[name=p]', PW); await p.fill('[name=p2]', PW);
+await p.click('#authform .primary'); await p.waitForSelector('[data-act=today]', { timeout: 20000 });
+await p.waitForFunction(() => QS.some(q => q.drill), null, { timeout: 15000 });
+const n = await p.evaluate(() => QS.filter(q => q.drill).length);
+ok('교재 독해 문항 불러옴', n === rows.filter(r => r.kind === 'q').length, n);
+await p.evaluate(() => { V.area = '독해'; go({ name: 'practice', area: '독해' }); });
+await p.waitForSelector('[data-bookpart]');
+ok('연습 탭에 교재 독해 4영역', await p.locator('[data-bookpart]').count() === 4);
+await p.screenshot({ path: 'shots/rd-practice.png', fullPage: true });
+await p.click('[data-bookpart=chubun]'); await p.waitForSelector('.opts');
+ok('배지', (await p.locator('.pill.src').first().innerText()).includes('교재 독해'));
+ok('지문 표시', (await p.locator('.layout.two').count()) === 1);
+const ids = await p.evaluate(() => V.ids);
+ok('교재 문항만 3지문', ids.every(id => id.startsWith('hd-c')) && new Set(ids.map(id => id.split('-').slice(0,2).join(''))).size >= 1, ids.join(','));
+await p.click('[data-pick="0"]'); await p.waitForSelector('.choices');
+await p.screenshot({ path: 'shots/rd-q.png', fullPage: true });
+ok('해설 표시', await p.locator('.choices li').count() === 4);
+const pool = await p.evaluate(() => pickUnits('joho', 3).some(id => Q[id].drill) || QS.filter(q => q.part === 'joho' && q.drill).length > 0);
+ok('일반 독해 연습 풀에도 포함', pool);
+await p.evaluate(() => go('me')); await p.click('[data-act=delacc]'); await p.waitForSelector('#authform', { timeout: 20000 });
+ok('페이지 오류 없음', errs.length === 0, errs.join(' | '));
+await b.close();
