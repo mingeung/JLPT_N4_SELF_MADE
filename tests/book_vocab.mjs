@@ -45,7 +45,10 @@ try {
   ok('단어 칩과 독해 단어', (await p.locator('[data-act=voc]').innerText()).includes('독해 단어'));
   await p.click('[data-act=voc]'); await p.waitForSelector('.vcard');
   ok('처음엔 뜻 숨김', await p.locator('.vcard .vm').count() === 0);
-  await p.click('.vcard'); ok('누르면 읽기·뜻', await p.locator('.vcard .vm').count() === 1);
+  await p.click('[data-act=vshowr]'); ok('히라가나 버튼', await p.locator('.vcard .vr').count() === 1 && await p.locator('.vcard .vm').count() === 0);
+  await p.click('[data-act=vshowm]'); ok('한글 버튼', await p.locator('.vcard .vm').count() === 1);
+  const [w1, w2] = await p.$$eval('.foot.vpair button', bs => bs.map(x => x.getBoundingClientRect().width));
+  ok('모른다·안다 너비 같음', Math.abs(w1 - w2) < 1, `${w1} ${w2}`);
   await p.screenshot({ path: 'shots/bv-card.png' });
   const N = await p.evaluate(() => VOCAB[0].words.length);
   await p.click('[data-act=vunk]'); await p.click('[data-act=vunk]'); await p.click('[data-act=vknow]');
