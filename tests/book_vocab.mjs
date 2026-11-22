@@ -63,6 +63,8 @@ try {
   ok('3회독은 1개', await p.evaluate(() => V.st.round === 3 && V.st.list.length === 1));
   await p.click('[data-act=vknow]');
   ok('다 외움 화면', (await p.locator('.vdone').count()) === 1);
+  const grown = await p.evaluate(() => { const d = VOCAB[0]; d.words.push({ w: '新A', r: 'a', m: 'a' }, { w: '新B', r: 'b', m: 'b' }); const st = vocState(d.id); return { done: st.done, list: st.list, n: st.n, round: st.round, len: d.words.length }; });
+  ok('단어 추가 시 진행 유지·새 단어만', !grown.done && grown.list.length === 2 && grown.list[0] === grown.len - 2 && grown.n === grown.len && grown.round === 3, JSON.stringify(grown));
 } finally {
   try { await p.evaluate(() => go('me')); await p.click('[data-act=delacc]'); await p.waitForSelector('#authform', { timeout: 20000 }); } catch (e) { console.log('계정 삭제 실패', name); process.exitCode = 1; }
 }
