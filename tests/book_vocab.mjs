@@ -14,7 +14,7 @@ try {
   await p.goto(URL_); await p.waitForSelector('#authform');
   await p.click('[data-m=signup]'); await p.fill('[name=u]', name); await p.fill('[name=p]', PW); await p.fill('[name=p2]', PW);
   await p.click('#authform .primary'); await p.waitForSelector('[data-act=today]', { timeout: 20000 });
-  await p.waitForFunction(() => VOCAB.length === 1, null, { timeout: 15000 });
+  await p.waitForFunction(() => VOCAB.length > 0, null, { timeout: 15000 });
   // 문제집 풀이 패널
   await p.evaluate(() => go({ name: 'practice', area: '독해' })); await p.waitForSelector('[data-act=bkrev]');
   ok('독해 탭 문제집 풀이 제목', (await p.locator('h2.lbl', { hasText: '문제집 풀이' }).count()) === 1);
@@ -34,7 +34,7 @@ try {
   await p.click('[data-act=bkredo]'); await p.waitForSelector('.opts');
   for (let k = 0; k < 2; k++) { await p.click('[data-pick="0"]'); await p.click('[data-act=next]'); }
   await p.click('[data-act=quit]'); await p.waitForSelector('[data-act=bkredo]');
-  await p.reload(); await p.waitForSelector('[data-act=today]'); await p.waitForFunction(() => VOCAB.length === 1);
+  await p.reload(); await p.waitForSelector('[data-act=today]'); await p.waitForFunction(() => VOCAB.length > 0);
   await p.evaluate(() => go({ name: 'practice', area: '독해' })); await p.waitForSelector('[data-act=bkredo]');
   ok('다시 풀기 위치 라벨(새로고침 후)', (await p.locator('[data-act=bkredo]').innerText()).includes('이어서 3/'), await p.locator('[data-act=bkredo]').innerText());
   await p.click('[data-act=bkredo]'); await p.waitForSelector('.opts');
@@ -42,8 +42,11 @@ try {
   await p.click('[data-act=quit]');
   // 단어장
   await p.evaluate(() => go({ name: 'practice', area: '단어' })); await p.waitForSelector('[data-act=voc]');
-  ok('단어 칩과 독해 단어', (await p.locator('[data-act=voc]').innerText()).includes('독해 단어'));
-  await p.click('[data-act=voc]'); await p.waitForSelector('.vcard');
+  ok('단어 칩과 독해 단어', (await p.locator('[data-act=voc]').first().innerText()).includes('독해 단어'));
+  const ch = await p.evaluate(() => VOCAB.map(d => [d.name, d.words.length, d.from]));
+  ok('50개씩 나눔', ch.length > 1 && ch.every((c, k) => c[2] === k * 50 + 1 && (k === ch.length - 1 ? c[1] <= 50 : c[1] === 50)) && ch[0][0].endsWith(' 1'), JSON.stringify(ch));
+  ok('묶음 카드에 번호 범위', (await p.locator('[data-act=voc]').nth(1).innerText()).includes('51~100번'), await p.locator('[data-act=voc]').nth(1).innerText());
+  await p.locator('[data-act=voc]').first().click(); await p.waitForSelector('.vcard');
   ok('처음엔 뜻 숨김', await p.locator('.vcard .vm').count() === 0);
   await p.click('[data-act=vshowr]'); ok('히라가나 버튼', await p.locator('.vcard .vr').count() === 1 && await p.locator('.vcard .vm').count() === 0);
   await p.click('[data-act=vshowm]'); ok('한글 버튼', await p.locator('.vcard .vm').count() === 1);
@@ -52,10 +55,10 @@ try {
   await p.screenshot({ path: 'shots/bv-card.png' });
   const N = await p.evaluate(() => VOCAB[0].words.length);
   await p.click('[data-act=vunk]'); await p.click('[data-act=vunk]'); await p.click('[data-act=vknow]');
-  await p.click('[data-act=vclose]'); await p.reload(); await p.waitForSelector('[data-act=today]'); await p.waitForFunction(() => VOCAB.length === 1);
+  await p.click('[data-act=vclose]'); await p.reload(); await p.waitForSelector('[data-act=today]'); await p.waitForFunction(() => VOCAB.length > 0);
   await p.evaluate(() => go({ name: 'practice', area: '단어' })); await p.waitForSelector('[data-act=voc]');
-  ok('단어장 진행 저장', (await p.locator('[data-act=voc]').innerText()).includes(`1회독 3/${N}`), await p.locator('[data-act=voc]').innerText());
-  await p.click('[data-act=voc]'); await p.waitForSelector('.vcard');
+  ok('단어장 진행 저장', (await p.locator('[data-act=voc]').first().innerText()).includes(`1회독 3/${N}`), await p.locator('[data-act=voc]').first().innerText());
+  await p.locator('[data-act=voc]').first().click(); await p.waitForSelector('.vcard');
   for (let k = 3; k < N; k++) await p.click('[data-act=vknow]');
   ok('2회독은 모른다 2개만', await p.evaluate(() => V.st.round === 2 && V.st.list.length === 2));
   await p.screenshot({ path: 'shots/bv-round2.png' });
